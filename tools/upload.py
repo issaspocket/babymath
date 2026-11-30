@@ -26,8 +26,8 @@ def err_reason(e):
         return "", str(e)
 
 def access_token():
-    body = urllib.parse.urlencode({"client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
-                                   "refresh_token": os.environ["YT_REFRESH_TOKEN"], "grant_type": "refresh_token"}).encode()
+    body = urllib.parse.urlencode({"client_id": os.environ["YT_CLIENT_ID"].strip(), "client_secret": os.environ["YT_CLIENT_SECRET"].strip(),
+                                   "refresh_token": os.environ["YT_REFRESH_TOKEN"].strip(), "grant_type": "refresh_token"}).encode()
     req = urllib.request.Request("https://oauth2.googleapis.com/token", data=body, method="POST")
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read().decode())["access_token"]
@@ -88,7 +88,15 @@ def upload(js, token):
             print("  playlist step failed:", err_reason(e), flush=True)
 
 def main():
-    token = access_token()
+    missing = [k for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN") if not os.environ.get(k, "").strip()]
+    if missing:
+        print("STOPPED: these repository secrets are empty or missing:", ", ".join(missing), flush=True); sys.exit(1)
+    if not glob.glob(os.path.join(OUT, "*.json")):
+        print("Nothing was rendered, so there is nothing to upload.", flush=True); sys.exit(1)
+    try:
+        token = access_token()
+    except urllib.error.HTTPError as e:
+        print("STOPPED: Google refused the login values:", e.read().decode()[:300], flush=True); sys.exit(1)
     have = existing_titles(token)
     files = sorted(glob.glob(os.path.join(OUT, "*.json")))
     done = skipped = failed = 0

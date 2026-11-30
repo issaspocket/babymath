@@ -122,14 +122,15 @@ def main():
     jobs.append(("addsub", lambda: addsub(day, seed, k, f"{seed}_4_addsub")))
     if day.weekday() == 6:
         jobs.append(("week", lambda: week(day, f"{seed}_5_week")))
-    failed = 0
+    failed = ok = 0
     for label, job in jobs:
         if only and label not in only: continue
         try:
-            job(); print("rendered", label, flush=True)
+            job(); ok += 1; print("rendered", label, flush=True)
         except Exception as e:
             failed += 1; print("FAILED", label, e, flush=True)
-    sys.exit(1 if failed == len(jobs) else 0)
+    print(f"Rendered {ok}, failed {failed}.", flush=True)
+    sys.exit(1 if failed and not ok else 0)
 
 if __name__ == "__main__":
     main()

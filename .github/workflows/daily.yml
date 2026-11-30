@@ -37,7 +37,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q numpy pillow
+          pip install -q numpy pillow soundfile
       - name: Start date check
         id: gate
         env:
