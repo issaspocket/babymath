@@ -1,0 +1,64 @@
+name: Baby Math daily videos
+
+on:
+  schedule:
+    - cron: "17 19 * * *"   # 04:17 in Japan: render and upload today's videos
+    - cron: "17 7 * * *"    # 16:17 in Japan: second try for anything missing
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Date to make (YYYY-MM-DD, Japan). Empty = today."
+        required: false
+      only:
+        description: "Only these: counting,idea,sensory,addsub,week. Empty = all."
+        required: false
+      dry_run:
+        description: "true = render only, do not upload"
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: babymath-daily
+  cancel-in-progress: false
+
+jobs:
+  make-and-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q numpy pillow
+      - name: Start date check
+        id: gate
+        env:
+          IN_DATE: ${{ inputs.date }}
+        run: |
+          D="${IN_DATE:-$(TZ=Asia/Tokyo date +%F)}"
+          echo "date=$D" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "schedule" ] && [[ "$D" < "2026-12-07" ]]; then
+            echo "go=false" >> "$GITHUB_OUTPUT"; echo "Before the start date (2026-12-07). Nothing to do."
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Render videos
+        if: steps.gate.outputs.go == 'true'
+        env:
+          ONLY: ${{ inputs.only }}
+        run: python tools/make_day.py "${{ steps.gate.outputs.date }}" "$ONLY"
+      - name: Upload to YouTube
+        if: steps.gate.outputs.go == 'true' && inputs.dry_run != 'true'
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python tools/upload.py
